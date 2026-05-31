@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Mahjong Disque-Monde</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #1a0a2e;
+    color: #f0d080;
+    font-family: Georgia, serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px;
+    gap: 12px;
+  }
+  h1 { font-size: 1.8em; text-shadow: 0 0 20px #a060ff; }
+  .subtitle { font-size: 0.9em; color: #a080c0; font-style: italic; }
+  .info-bar { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; }
+  .info-bar span {
+    background: #2a1a4e; padding: 4px 14px;
+    border-radius: 20px; border: 1px solid #6040a0; font-size: 0.95em;
+  }
+  #message {
+    font-style: italic; color: #ffcc44;
+    text-align: center; min-height: 22px; font-size: 0.9em;
+  }
+  #plateau {
+    background: #100820; border: 2px solid #5030a0;
+    border-radius: 12px; padding: 16px;
+    display: grid; gap: 5px;
+  }
+  .tuile {
+    width: 80px; height: 96px; border-radius: 8px;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 5px; text-align: center; padding: 5px;
+    transition: all 0.15s; user-select: none;
+  }
+  .tuile.libre {
+    background: linear-gradient(155deg, #fef4da, #ddb840);
+    border: 2px solid #b8920a;
+    box-shadow: 4px 4px 0 #7a6000, 0 2px 6px rgba(0,0,0,0.4);
+    cursor: pointer; color: #2a1800;
+  }
+  .tuile.libre:hover {
+    background: linear-gradient(155deg, #fff8e8, #f0cc50);
+    border-color: #ffa500;
+    box-shadow: 4px 4px 0 #7a6000, 0 0 14px rgba(255,180,30,0.5);
+    transform: translate(-1px,-1px);
+  }
+  .tuile.bloquee {
+    background: linear-gradient(155deg, #2a2418, #1a160e);
+    border: 2px solid #3a3028; cursor: not-allowed;
+  }
+  .tuile.selectionnee {
+    background: linear-gradient(155deg, #ffe040, #ff9000) !important;
+    border: 2px solid #ff6600 !important;
+    box-shadow: 4px 4px 0 #993300, 0 0 18px rgba(255,140,0,0.8) !important;
+    color: #1a0800 !important;
+    transform: translate(-2px,-2px) !important;
+    cursor: pointer !important;
+  }
+  .vide { width: 80px; height: 96px; visibility: hidden; }
+
+  .tuile .emoji { font-size: 30px; line-height: 1; }
+
+  .tuile .nom {
+    font-size: 10px;
+    font-weight: bold;
+    line-height: 1.2;
+    width: 72px;
+    white-space: normal;
+    word-break: break-word;
+    text-align: center;
+    color: #2a1800;
+  }
+  .tuile.bloquee .emoji { filter: grayscale(0.8) brightness(0.4); }
+  .tuile.bloquee .nom { color: #4a3a20; }
+
+  .boutons { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+  button {
+    padding: 9px 24px; border: none; border-radius: 22px;
+    font-size: 0.95em; cursor: pointer;
+    font-family: Georgia, serif; transition: all 0.2s;
+  }
+  #btn-rejouer { background: #6040a0; color: #f0d080; }
+  #btn-rejouer:hover { background: #8060c0; transform: scale(1.05); }
+  #btn-indice { background: #1a3050; color: #80c0ff; border: 1px solid #3060a0; }
+  #btn-indice:hover { background: #2a4060; transform: scale(1.05); }
+  #btn-annuler { background: #1a2a1a; color: #80ff80; border: 1px solid #306030; }
+  #btn-annuler:hover { background: #2a3a2a; transform: scale(1.05); }
+  #difficulte-bar { display: flex; gap: 10px; align-items: center; }
+  #difficulte-bar button {
+    padding: 5px 14px; font-size: 0.8em;
+    background: #2a1a4e; color: #a080d0;
+    border: 1px solid #5040a0; border-radius: 16px;
+  }
+  #difficulte-bar button.actif {
+    background: #6040a0; color: #f0d080; border-color: #a060ff;
+  }
+</style>
+</head>
+<body>
+<h1>🐢 Mahjong Disque-Monde</h1>
+<p class="subtitle">Sur le dos de la Grande A'Tuin...</p>
+
+<div id="difficulte-bar">
+  <span style="font-size:0.85em;color:#a080c0">Difficulté :</span>
+  <button id="d-facile" onclick="setDiff('facile')">🌱 Facile</button>
+  <button id="d-normal" class="actif" onclick="setDiff('normal')">⚔️ Normal</button>
+  <button id="d-difficile" onclick="setDiff('difficile')">💀 Difficile</button>
+</div>
+
+<div class="info-bar">
+  <span>⏱️ <span id="timer">0:00</span></span>
+  <span>✨ <span id="score">0</span> Octarins</span>
+  <span>🎴 <span id="nb-tuiles">0</span> tuiles</span>
+  <span>↩️ <span id="nb-annul">3</span> annulations</span>
+</div>
+<div id="message">Que la magie de l'Octarin soit avec vous !</div>
+<div id="plateau"></div>
+<div class="boutons">
+  <button id="btn-rejouer">🔄 Nouvelle Partie</button>
+  <button id="btn-indice">💡 Indice (-5 pts)</button>
+  <button id="btn-annuler">↩️ Annuler</button>
+</div>
+
+<script>
+const TUILES_DEF = [
+  { emoji: '💀', nom: 'La Mort' },
+  { emoji: '🧙', nom: 'Rincevent' },
+  { emoji: '👜', nom: 'Le Bagage' },
+  { emoji: '🧹', nom: 'Mémé Cirédutemps' },
+  { emoji: '🍺', nom: 'Nanny Ogg' },
+  { emoji: '👮', nom: 'Sam Vimaire' },
+  { emoji: '🥕', nom: 'Carotte' },
+  { emoji: '🌙', nom: 'Susan Sto Hélit' },
+  { emoji: '📚', nom: 'Bibliothécaire' },
+  { emoji: '🎭', nom: 'Lord Vétérinaire' },
+  { emoji: '🔮', nom: 'Archi-Chancelier' },
+  { emoji: '🌹', nom: 'Angua' },
+  { emoji: '🏙️', nom: 'Ankh-Morpork' },
+  { emoji: '🏛️', nom: 'Univ. Invisible' },
+  { emoji: '🏔️', nom: 'Lancre' },
+  { emoji: '🌊', nom: 'Bords du Disque' },
+  { emoji: '🌌', nom: 'Hublands' },
+  { emoji: '🔯', nom: 'Octarin' },
+  { emoji: '⚗️', nom: 'Grimoire' },
+  { emoji: '🗡️', nom: 'Faux de la Mort' },
+  { emoji: '🐢', nom: "Grande A'Tuin" },
+  { emoji: '🎩', nom: 'Chapeau Magique' },
+  { emoji: '🌀', nom: 'Magie' },
+  { emoji: '📜', nom: 'Destin' },
+  { emoji: '🕯️', nom: "Bougie de l'Âme" },
+  { emoji: '⏳', nom: 'Sablier' },
+  { emoji: '🗺️', nom: 'Carte Discoïde' },
+  { emoji: '💎', nom: 'Pierre de Lune' },
+];
+
+const MESSAGES_MATCH = [
+  '"BIEN JOUÉ." — La Mort',
+  "Ponder Stibbons approuve.",
+  "Nanny Ogg lève son verre !",
+  "La magie Octarine scintille !",
+  "Le Bagage applaudit (à sa façon).",
+  "Rincevent est... impressionné.",
+];
+const MESSAGES_BLOQUE = [
+  "Même Rincevent ne peut plus fuir...",
+  '"IL N\'Y A PLUS DE MOUVEMENTS." — La Mort',
+  "Le Destin a tranché. Et pas en votre faveur.",
+  "Ankh-Morpork a connu des jours pires... à peine.",
+];
+const MESSAGES_VICTOIRE = [
+  "🎉 VICTOIRE ! La Grande A'Tuin sourit (de son mieux).",
+  "🏆 Exceptionnel ! Même la Mort est impressionnée.",
+  "⭐ Parfait ! Nanny Ogg chante pour vous !",
+];
+
+let difficulte = 'normal';
+function setDiff(d) {
+  difficulte = d;
+  ['facile','normal','difficile'].forEach(x =>
+    document.getElementById('d-'+x).classList.toggle('actif', x === d));
+  initJeu();
+}
+
+const COLS = 10, ROWS = 6;
+const FORME = [
+  [0,1,1,1,1,1,1,1,1,0],
+  [1,1,1,1,1,1,1,1,1,1],
+  [1,1,1,1,1,1,1,1,1,1],
+  [1,1,1,1,1,1,1,1,1,1],
+  [1,1,1,1,1,1,1,1,1,1],
+  [0,1,1,1,1,1,1,1,1,0],
+];
+
+function melanger(arr) {
+  for (let i = arr.length-1; i > 0; i--) {
+    const j = Math.floor(Math.random()*(i+1));
+    [arr[i],arr[j]]=[arr[j],arr[i]];
+  }
+  return arr;
+}
+
+let grille=[], selectionnee=null, score=0, secondes=0, timerInterval=null, historique=[], nbAnnul=3;
+
+function estLibre(r,c) {
+  const cell = grille[r][c];
+  if (!cell || cell.supprimee) return false;
+  const gL = c===0       || !grille[r][c-1] || grille[r][c-1].supprimee;
+  const gR = c===COLS-1  || !grille[r][c+1] || grille[r][c+1].supprimee;
+  return gL || gR;
+}
+
+function construireBase() {
+  grille = Array.from({length:ROWS},(_,r) =>
+    Array.from({length:COLS},(_,c) =>
+      FORME[r][c] ? {type:null,supprimee:false} : null));
+
+  const positions=[];
+  for(let r=0;r<ROWS;r++)
+    for(let c=0;c<COLS;c++)
+      if(FORME[r][c]) positions.push({r,c});
+
+  const nbPaires = positions.length/2;
+  const types = melanger([...TUILES_DEF]).slice(0,nbPaires);
+  const occupe={};
+  positions.forEach(p=>occupe[`${p.r},${p.c}`]=true);
+
+  function estLibreTemp(r,c) {
+    if(!occupe[`${r},${c}`]) return false;
+    const gL=c===0      ||!occupe[`${r},${c-1}`];
+    const gR=c===COLS-1 ||!occupe[`${r},${c+1}`];
+    return gL||gR;
+  }
+
+  const ordre=[];
+  let pairesRestantes=[...types];
+
+  while(pairesRestantes.length>0) {
+    const libres=positions.filter(p=>estLibreTemp(p.r,p.c));
+    if(libres.length<2) break;
+    melanger(libres);
+    const p1=libres[0],p2=libres[1];
+    const type=pairesRestantes.pop();
+    ordre.push({p1,p2,type});
+    occupe[`${p1.r},${p1.c}`]=false;
+    occupe[`${p2.r},${p2.c}`]=false;
+  }
+
+  ordre.reverse().forEach(({p1,p2,type})=>{
+    grille[p1.r][p1.c].type=type;
+    grille[p2.r][p2.c].type=type;
+  });
+
+  return ordre.reverse();
+}
+
+function ajouterPieges(nbPieges) {
+  const suppTemp={};
+  function estLibreTemp2(r,c) {
+    if(suppTemp[`${r},${c}`]) return false;
+    if(!grille[r][c]||grille[r][c].supprimee) return false;
+    const gL=c===0      ||suppTemp[`${r},${c-1}`]||!grille[r][c-1]||grille[r][c-1].supprimee;
+    const gR=c===COLS-1 ||suppTemp[`${r},${c+1}`]||!grille[r][c+1]||grille[r][c+1].supprimee;
+    return gL||gR;
+  }
+
+  const positions=[];
+  for(let r=0;r<ROWS;r++)
+    for(let c=0;c<COLS;c++)
+      if(grille[r][c]&&!grille[r][c].supprimee) positions.push({r,c});
+
+  const ordreRetrait=[];
+  let reste=[...positions];
+
+  while(reste.length>0) {
+    const libres=reste.filter(p=>estLibreTemp2(p.r,p.c));
+    if(libres.length<2) break;
+    let trouve=false;
+    outer: for(let i=0;i<libres.length;i++) {
+      for(let j=i+1;j<libres.length;j++) {
+        if(grille[libres[i].r][libres[i].c].type.nom===grille[libres[j].r][libres[j].c].type.nom) {
+          ordreRetrait.push([libres[i],libres[j]]);
+          suppTemp[`${libres[i].r},${libres[i].c}`]=true;
+          suppTemp[`${libres[j].r},${libres[j].c}`]=true;
+          reste=reste.filter(p=>
+            !(p.r===libres[i].r&&p.c===libres[i].c)&&
+            !(p.r===libres[j].r&&p.c===libres[j].c));
+          trouve=true; break outer;
+        }
+      }
+    }
+    if(!trouve) break;
+  }
+
+  let piegeCrees=0;
+  for(let i=0;i<ordreRetrait.length-1&&piegeCrees<nbPieges;i+=2) {
+    const p1=ordreRetrait[i], p2=ordreRetrait[i+1];
+    const t1=grille[p1[0].r][p1[0].c].type;
+    const t2=grille[p2[0].r][p2[0].c].type;
+    if(t1.nom===t2.nom) continue;
+    grille[p2[0].r][p2[0].c].type=t1;
+    grille[p2[1].r][p2[1].c].type=t1;
+    piegeCrees++;
+  }
+}
+
+function initJeu() {
+  clearInterval(timerInterval);
+  secondes=0; score=0; selectionnee=null; historique=[];
+  nbAnnul=difficulte==='facile'?5:difficulte==='normal'?3:1;
+  document.getElementById('score').textContent='0';
+  document.getElementById('timer').textContent='0:00';
+  document.getElementById('nb-annul').textContent=nbAnnul;
+  document.getElementById('message').textContent="Que la magie de l'Octarin soit avec vous !";
+
+  construireBase();
+  const nbPieges=difficulte==='facile'?0:difficulte==='normal'?5:10;
+  if(nbPieges>0) ajouterPieges(nbPieges);
+
+  let total=0;
+  for(let r=0;r<ROWS;r++)
+    for(let c=0;c<COLS;c++)
+      if(grille[r][c]&&!grille[r][c].supprimee) total++;
+  document.getElementById('nb-tuiles').textContent=total;
+
+  timerInterval=setInterval(()=>{
+    secondes++;
+    const m=Math.floor(secondes/60),s=secondes%60;
+    document.getElementById('timer').textContent=`${m}:${s.toString().padStart(2,'0')}`;
+  },1000);
+
+  rendrePlateau();
+}
+
+function rendrePlateau() {
+  const plateau=document.getElementById('plateau');
+  plateau.style.gridTemplateColumns=`repeat(${COLS}, 80px)`;
+  plateau.style.gridTemplateRows=`repeat(${ROWS}, 96px)`;
+  plateau.innerHTML='';
+
+  let total=0;
+  for(let r=0;r<ROWS;r++) {
+    for(let c=0;c<COLS;c++) {
+      const cell=grille[r][c];
+      if(!cell||cell.supprimee) {
+        const vide=document.createElement('div');
+        vide.className='vide'; plateau.appendChild(vide); continue;
+      }
+      total++;
+      const libre=estLibre(r,c);
+      const selec=selectionnee?.r===r&&selectionnee?.c===c;
+      const div=document.createElement('div');
+      div.className='tuile'+(libre?' libre':' bloquee')+(selec?' selectionnee':'');
+      div.innerHTML=`
+        <span class="emoji">${cell.type.emoji}</span>
+        <span class="nom">${cell.type.nom}</span>`;
+      if(libre) {
+        const cr=r,cc=c;
+        div.addEventListener('click',()=>clicTuile(cr,cc));
+      }
+      plateau.appendChild(div);
+    }
+  }
+  document.getElementById('nb-tuiles').textContent=total;
+}
+
+function clicTuile(r,c) {
+  if(!selectionnee) { selectionnee={r,c}; rendrePlateau(); return; }
+  if(selectionnee.r===r&&selectionnee.c===c) { selectionnee=null; rendrePlateau(); return; }
+
+  const a=grille[selectionnee.r][selectionnee.c];
+  const b=grille[r][c];
+
+  if(a.type.nom===b.type.nom) {
+    historique.push({r1:selectionnee.r,c1:selectionnee.c,r2:r,c2:c,type:a.type});
+    a.supprimee=true; b.supprimee=true;
+    score+=difficulte==='difficile'?15:10;
+    selectionnee=null;
+    document.getElementById('score').textContent=score;
+    document.getElementById('message').textContent=
+      MESSAGES_MATCH[Math.floor(Math.random()*MESSAGES_MATCH.length)];
+    rendrePlateau();
+
+    let restantes=0;
+    for(let rr=0;rr<ROWS;rr++)
+      for(let cc=0;cc<COLS;cc++)
+        if(grille[rr][cc]&&!grille[rr][cc].supprimee) restantes++;
+
+    if(restantes===0) {
+      clearInterval(timerInterval);
+      const msg=MESSAGES_VICTOIRE[Math.floor(Math.random()*MESSAGES_VICTOIRE.length)];
+      setTimeout(()=>document.getElementById('message').textContent=
+        `${msg} Score : ${score} Octarins !`,200);
+      return;
+    }
+    setTimeout(verifierBlocage,300);
+  } else {
+    document.getElementById('message').textContent="Ces tuiles ne correspondent pas...";
+    selectionnee={r,c}; rendrePlateau();
+  }
+}
+
+function annuler() {
+  if(historique.length===0) { document.getElementById('message').textContent="Rien à annuler !"; return; }
+  if(nbAnnul<=0) { document.getElementById('message').textContent="Plus d'annulations disponibles !"; return; }
+  const dernier=historique.pop();
+  grille[dernier.r1][dernier.c1].supprimee=false;
+  grille[dernier.r2][dernier.c2].supprimee=false;
+  score=Math.max(0,score-5); nbAnnul--;
+  selectionnee=null;
+  document.getElementById('score').textContent=score;
+  document.getElementById('nb-annul').textContent=nbAnnul;
+  document.getElementById('message').textContent="↩️ Annulation ! (-5 Octarins)";
+  rendrePlateau();
+}
+
+function verifierBlocage() {
+  const libres=[];
+  for(let r=0;r<ROWS;r++)
+    for(let c=0;c<COLS;c++)
+      if(estLibre(r,c)) libres.push({r,c,nom:grille[r][c].type.nom});
+
+  for(let i=0;i<libres.length;i++)
+    for(let j=i+1;j<libres.length;j++)
+      if(libres[i].nom===libres[j].nom) return;
+
+  clearInterval(timerInterval);
+  document.getElementById('message').textContent=
+    MESSAGES_BLOQUE[Math.floor(Math.random()*MESSAGES_BLOQUE.length)]+
+    ` — Score final : ${score} Octarins`;
+}
+
+function montrerIndice() {
+  if(score<5) { document.getElementById('message').textContent="Pas assez d'Octarins pour un indice !"; return; }
+  const libres=[];
+  for(let r=0;r<ROWS;r++)
+    for(let c=0;c<COLS;c++)
+      if(estLibre(r,c)) libres.push({r,c,type:grille[r][c].type});
+
+  for(let i=0;i<libres.length;i++) {
+    for(let j=i+1;j<libres.length;j++) {
+      if(libres[i].type.nom===libres[j].type.nom) {
+        score=Math.max(0,score-5);
+        document.getElementById('score').textContent=score;
+        selectionnee=libres[i]; rendrePlateau();
+        document.getElementById('message').textContent=
+          `💡 ${libres[i].type.emoji} ${libres[i].type.nom} — trouvez son jumeau ! (-5 pts)`;
+        setTimeout(()=>{selectionnee=null;rendrePlateau();},2500);
+        return;
+      }
+    }
+  }
+  document.getElementById('message').textContent="Aucun mouvement possible...";
+}
+
+document.getElementById('btn-rejouer').addEventListener('click',initJeu);
+document.getElementById('btn-indice').addEventListener('click',montrerIndice);
+document.getElementById('btn-annuler').addEventListener('click',annuler);
+initJeu();
+</script>
+</body>
+</html>
